@@ -17,7 +17,7 @@
 #include "http_server.h"
 #include "esp_ota_ops.h"
 #include "esp_log.h"
-#include "psa/crypto.h"
+#include "SHA256.h"
 #include "mount.h"
 #include "ECUService_E92.h"
 #include "ECUService_E38.h"
@@ -425,20 +425,8 @@ extern "C" void app_main(void)
                         received += static_cast<size_t>(receiveLength);
                     }
 
-                    std::array<uint8_t, 32> uploadedHash{};
-                    size_t hash_len = 0;
-                    psa_crypto_init(); // Safe to call multiple times; required once at startup
-                    psa_status_t status = psa_hash_compute(
-                        PSA_ALG_SHA_256,
-                        ecuFlashStagingBuffer.data(), block.length,
-                        uploadedHash.data(), 32,
-                        &hash_len
-                    );
-                    if(status != 0)
-                    {
-                        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "SHA-256 failed");
-                        return ESP_OK;
-                    }
+                    const auto uploadedHash = CalculateSHA256(
+                        ecuFlashStagingBuffer.data(), block.length);
 
                     uploaded += uploadedBlockLength;
                     if(uploadedHash == block.sha256)
